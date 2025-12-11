@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Suivi Stage RT - Carte Mentale</title>
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-deep: #020617;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            
+            /* Couleurs Status (Néon) */
+            --st-wait: #38bdf8;   /* Bleu (En cours/Attente) */
+            --st-ok: #22c55e;     /* Vert (Entretien/Positif) */
+            --st-no: #ef4444;     /* Rouge (Refus/Archivé) */
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Rajdhani', sans-serif; }
+
+        body {
+            background-color: var(--bg-deep);
+            color: var(--text-main);
+            height: 100vh; width: 100vw; overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+            background-image: 
+                radial-gradient(circle at 50% 50%, rgba(30, 41, 59, 0.3) 0%, rgba(2, 6, 23, 1) 80%),
+                linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+            background-size: 100% 100%, 50px 50px, 50px 50px;
+        }
+
+        /* --- CONTENEUR CENTRAL --- */
+        #universe {
+            position: relative; width: 100vw; height: 100vh;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        #connections { position: absolute; top:0; left:0; width:100%; height:100%; pointer-events: none; z-index: 1; }
+
+        /* --- NOYAU (CORE) --- */
+        .core {
+            position: absolute; z-index: 10;
+            width: 160px; height: 160px;
+            border-radius: 50%;
+            background: #0f172a;
+            border: 2px solid var(--st-wait);
+            box-shadow: 0 0 50px rgba(56, 189, 248, 0.15);
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            text-align: center;
+            animation: pulse 4s infinite ease-in-out;
+        }
+        .core h1 { font-size: 1.5rem; font-weight: 800; letter-spacing: 1px; line-height: 1;}
+        .core span { color: var(--st-wait); font-size: 0.8rem; font-weight: 700; margin-top: 8px; text-transform: uppercase;}
+
+        @keyframes pulse { 0%, 100% { box-shadow: 0 0 30px rgba(56, 189, 248, 0.1); } 50% { box-shadow: 0 0 60px rgba(56, 189, 248, 0.4); } }
+
+        /* --- ENTREPRISES (NODES) --- */
+        .node {
+            position: absolute; z-index: 20;
+            transform: translate(-50%, -50%);
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid var(--node-col);
+            padding: 8px 16px; border-radius: 6px;
+            cursor: pointer; transition: 0.3s;
+            display: flex; align-items: center; gap: 10px;
+            min-width: 150px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+
+        .node:hover {
+            z-index: 50; background: var(--node-col); color: #000;
+            box-shadow: 0 0 30px var(--node-col); transform: translate(-50%, -50%) scale(1.15);
+        }
+
+        .status-dot { width: 8px; height: 8px; background: var(--node-col); border-radius: 50%; box-shadow: 0 0 8px var(--node-col); }
+        .node:hover .status-dot { background: #000; box-shadow: none; }
+        .node-name { font-weight: 700; font-size: 0.95rem; }
+
+        /* --- FENÊTRE DE DÉTAIL (OVERLAY) --- */
+        #overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(8px);
+            z-index: 100; opacity: 0; pointer-events: none; transition: 0.3s;
+            display: flex; justify-content: center; align-items: center;
+        }
+        #overlay.active { opacity: 1; pointer-events: all; }
+
+        .card {
+            width: 650px; max-width: 95%;
+            background: #0f172a;
+            border: 1px solid var(--card-col);
+            box-shadow: 0 0 60px rgba(0,0,0,0.9), 0 0 30px var(--card-col-dim);
+            border-radius: 12px; padding: 40px;
+            position: relative;
+            transform: translateY(20px); transition: 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+        #overlay.active .card { transform: translateY(0); }
+
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 20px; }
+        .card-title { font-size: 2.5rem; font-weight: 800; color: #fff; text-transform: uppercase; line-height: 1; }
+        .card-status { padding: 6px 14px; border-radius: 20px; font-weight: bold; font-size: 0.9rem; text-transform: uppercase; background: var(--card-col); color: #000; }
+
+        .criteria-grid {
+            display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-bottom: 30px;
+        }
+        .criteria-box { background: rgba(255,255,255,0.03); padding: 15px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); }
+        .criteria-label { display: block; color: var(--text-muted); font-size: 0.7rem; text-transform: uppercase; font-weight: 700; margin-bottom: 5px; }
+        .criteria-value { color: #fff; font-size: 1rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        .details-section { margin-bottom: 20px; }
+        .section-title { color: var(--card-col); font-size: 0.9rem; text-transform: uppercase; font-weight: 800; margin-bottom: 10px; letter-spacing: 1px; display: flex; align-items: center; gap: 10px;}
+        .section-content { color: #cbd5e1; line-height: 1.6; font-size: 1rem; background: rgba(0,0,0,0.3); padding: 15px; border-radius: 8px; border-left: 3px solid var(--card-col); }
+
+        .close-btn { position: absolute; top: 20px; right: 20px; background: none; border: none; color: #64748b; font-size: 2rem; cursor: pointer; }
+        .close-btn:hover { color: #fff; }
+
+        /* Bouton Contexte */
+        #ctx-btn { position: fixed; top: 30px; left: 30px; padding: 10px 20px; background: rgba(0,0,0,0.5); border: 1px solid var(--text-muted); color: var(--text-muted); font-weight: bold; cursor: pointer; z-index: 50; border-radius: 4px; transition: 0.3s; }
+        #ctx-btn:hover { border-color: #fff; color: #fff; }
+
+        #modal-ctx { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 200; justify-content: center; align-items: center; }
+        .ctx-content { background: #1e293b; padding: 40px; border: 1px solid var(--st-wait); width: 500px; color: #cbd5e1; }
+
+    </style>
+</head>
+<body>
+
+    <svg id="connections"></svg>
+
+    <div id="universe">
+        <div class="core">
+            <h1>CIBLES<br>DE STAGE</h1>
+            <span>Réseaux & Cyber</span>
+        </div>
+    </div>
+
+    <div id="overlay">
+        <div class="card" id="detail-card">
+            <button class="close-btn" onclick="closeOverlay()">&times;</button>
+            
+            <div class="card-header">
+                <h2 id="d-name" class="card-title">NOM</h2>
+                <span id="d-status" class="card-status">STATUS</span>
+            </div>
+
+            <div class="criteria-grid">
+                <div class="criteria-box">
+                    <span class="criteria-label">Secteur</span>
+                    <div id="d-sector" class="criteria-value">---</div>
+                </div>
+                <div class="criteria-box">
+                    <span class="criteria-label">Zone Géographique</span>
+                    <div id="d-loc" class="criteria-value">---</div>
+                </div>
+                <div class="criteria-box">
+                    <span class="criteria-label">Type</span>
+                    <div id="d-type" class="criteria-value">---</div>
+                </div>
+            </div>
+
+            <div class="details-section">
+                <div class="section-title">Coordonnées</div>
+                <div id="d-contact" class="section-content" style="font-family: monospace; font-size: 1.1rem;">---</div>
+            </div>
+
+            <div class="details-section">
+                <div class="section-title">Suivi</div>
+                <div id="d-desc" class="section-content">---</div>
+            </div>
+
+            <div style="text-align: center; margin-top: 30px;">
+                <button onclick="closeOverlay()" style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; padding: 10px 30px; cursor: pointer; font-weight: bold; text-transform: uppercase;">Fermer</button>
+            </div>
+        </div>
+    </div>
+
+    <button id="ctx-btn" onclick="openModal()">Voir Contexte Mission</button>
+    <div id="modal-ctx">
+        <div class="ctx-content">
+            <h2 style="color:var(--st-wait); margin-bottom: 20px;">CONTEXTE DE RECHERCHE</h2>
+            <ul style="line-height: 2; margin-left: 20px;">
+                <li><strong>Cible :</strong> Stage / Alternance RT</li>
+                <li><strong>Stratégie :</strong> Candidatures Spontanées & LinkedIn</li>
+                <li><strong>Outil :</strong> Tableau de bord de suivi temps réel.</li>
+            </ul>
+            <button onclick="closeModal()" style="margin-top: 20px; width: 100%; padding: 15px; background: var(--st-wait); border: none; font-weight: bold; cursor: pointer;">FERMER</button>
+        </div>
+    </div>
+
+<script>
+    // --- DONNÉES MISES À JOUR ---
+    // status codes: 'wait' (Bleu/Attente), 'ok' (Vert), 'no' (Rouge/Refusé)
+    const data = [
+        { 
+            name: "N-CyP", 
+            st: "wait", // Attente selon source 
+            sector: "Cyber & Infra", 
+            loc: "Caen (14)", 
+            type: "Offre Linkedin", 
+            contact: "02 50 85 78 50", 
+            desc: "Action effectuée : formulaire + appel + mail" // Dates supprimées
+        },
+        { 
+            name: "Dataouest", 
+            st: "no",
+            sector: "Infogérance & Sécu", 
+            loc: "Hérouville (14)", 
+            type: "Offre Linkedin", 
+            contact: "02 33 57 27 01", 
+            desc: "Action effectuée : formulaire + mail"
+        },
+        { 
+            name: "Ironie Expertise", 
+            st: "wait", 
+            sector: "Audit Cyber", 
+            loc: "Caen (14)", 
+            type: "Offre Linkedin", 
+            contact: "02 85 52 08 00", 
+            desc: "Action effectuée : formulaire + appel + mail"
+        },
+        { 
+            name: "Cytrust", 
+            st: "no",
+            sector: "Conseil Cyber", 
+            loc: "Rouen (76)", 
+            type: "Offre Linkedin", 
+            contact: "02 59 60 39 27", 
+            desc: "Action effectuée : formulaire + mail"
+        },
+        { 
+            name: "Attineos", 
+            st: "wait", 
+            sector: "Sécurité Managée", 
+            loc: "Rouen (76)", 
+            type: "Offre Linkedin", 
+            contact: "02 35 64 10 16", 
+            desc: "Action effectuée : mail"
+        },
+        { 
+            name: "Torii Security", 
+            st: "wait",
+            sector: "Sécurité Défensive", 
+            loc: "Petit-Quevilly (76)", 
+            type: "Spontanée", 
+            contact: "09 70 66 98 13", 
+            desc: "Action effectuée : appel + mail. Réponse négative reçue."
+        },
+        { 
+            name: "AKAOMA", 
+            st: "wait", 
+            sector: "Pentest & Audit", 
+            loc: "Jouy-sur-Eure (27)", 
+            type: "Spontanée", 
+            contact: "01 86 95 86 60", 
+            desc: "Action effectuée : appel + sur place (CV) + mail"
+        },
+        { 
+            name: "Nomios", 
+            st: "wait", 
+            sector: "Intégrateur Réseaux", 
+            loc: "Villeneuve-d'Ascq (59)", 
+            type: "Offre Linkedin", 
+            contact: "03 62 26 42 10", 
+            desc: "Action effectuée : formulaire + mail"
+        },
+        { 
+            name: "Alliance Cyber Tech", 
+            st: "no",
+            sector: "Solutions Défense", 
+            loc: "Lille (59)", 
+            type: "Offre Linkedin", 
+            contact: "01 34 90 86 77", 
+            desc: "Action effectuée : formulaire + mail"
+        },
+        { 
+            name: "Securikeys IT", 
+            st: "wait", 
+            sector: "Sécurité du SI", 
+            loc: "Villeneuve-d'Ascq (59)", 
+            type: "Spontanée", 
+            contact: "03 20 34 97 06", 
+            desc: "Action effectuée : appel + mail"
+        }
+    ];
+
+    const universe = document.getElementById('universe');
+    const svg = document.getElementById('connections');
+    const overlay = document.getElementById('overlay');
+    const card = document.getElementById('detail-card');
+
+    function renderMap() {
+        document.querySelectorAll('.node').forEach(n => n.remove());
+        svg.innerHTML = ''; 
+
+        const cx = window.innerWidth / 2;
+        const cy = window.innerHeight / 2;
+        const r = Math.min(cx, cy) * 0.6; 
+
+        data.forEach((d, i) => {
+            const angle = (i * (2 * Math.PI) / data.length) - Math.PI/2;
+            const x = cx + r * Math.cos(angle);
+            const y = cy + r * Math.sin(angle);
+
+            // Gestion couleur selon statut
+            let cVar = '--st-wait'; let txt = "En Attente";
+            if(d.st === 'ok') { cVar = '--st-ok'; txt = "Entretien"; }
+            if(d.st === 'no') { cVar = '--st-no'; txt = "Refusé"; }
+            const col = getComputedStyle(document.documentElement).getPropertyValue(cVar).trim();
+
+            // Ligne
+            const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+            line.setAttribute("x1", cx); line.setAttribute("y1", cy);
+            line.setAttribute("x2", x); line.setAttribute("y2", y);
+            line.setAttribute("stroke", col); line.setAttribute("stroke-width", "1"); line.setAttribute("stroke-opacity", "0.4");
+            svg.appendChild(line);
+
+            // Noeud
+            const node = document.createElement('div');
+            node.className = 'node';
+            node.style.left = x + 'px'; node.style.top = y + 'px';
+            node.style.setProperty('--node-col', col);
+            node.innerHTML = `<div class="status-dot"></div><span class="node-name">${d.name}</span>`;
+            
+            node.onclick = () => openOverlay(d, col, txt);
+            universe.appendChild(node);
+        });
+    }
+
+    function openOverlay(d, col, statusTxt) {
+        document.getElementById('d-name').innerText = d.name;
+        document.getElementById('d-name').style.color = col;
+        
+        const badge = document.getElementById('d-status');
+        badge.innerText = statusTxt;
+        badge.style.background = col;
+
+        // Injection des données
+        document.getElementById('d-sector').innerText = d.sector;
+        document.getElementById('d-loc').innerText = d.loc;
+        document.getElementById('d-type').innerText = d.type;
+        
+        document.getElementById('d-contact').innerText = d.contact;
+        document.getElementById('d-contact').style.borderColor = col;
+        
+        document.getElementById('d-desc').innerText = d.desc;
+        document.getElementById('d-desc').style.borderColor = col;
+
+        card.style.setProperty('--card-col', col);
+        card.style.setProperty('--card-col-dim', col + '40');
+
+        overlay.classList.add('active');
+    }
+
+    function closeOverlay() { overlay.classList.remove('active'); }
+    function openModal() { document.getElementById('modal-ctx').style.display = 'flex'; }
+    function closeModal() { document.getElementById('modal-ctx').style.display = 'none'; }
+
+    document.addEventListener('keydown', (e) => { if(e.key === "Escape") { closeOverlay(); closeModal(); }});
+    overlay.addEventListener('click', (e) => { if(e.target === overlay) closeOverlay(); });
+
+    window.addEventListener('resize', renderMap);
+    renderMap();
+</script>
+</body>
+</html>
